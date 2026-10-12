@@ -1,0 +1,30 @@
+# NexPublish Root .gitignore
+
+# Dependencies
+**/node_modules/
+**/vendor/
+
+# Environment files
+**/.env
+**/.env.backup
+**/.env.production
+**/.env*.local
+
+# Next.js build output
+**/.next/
+**/out/
+**/build/
+**/*.tsbuildinfo
+**/next-env.d.ts
+
+# Laravel storage & logs
+backend/storage/*.key
+backend/storage/logs/*.log
+backend/public/storage
+backend/public/hot
+
+# IDE & OS files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
