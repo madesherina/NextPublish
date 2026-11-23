@@ -1,24 +1,29 @@
 import Sidebar from "../../components/Sidebar";
 import Header from "../../components/Header";
+import { SettingsProvider } from "../../components/SettingsContext";
 
+// Layout Creator dibungkus SettingsProvider agar nama situs, warna,
+// tema & bahasa dari Pengaturan Sistem juga berlaku untuk Creator.
 export default function CreatorLayout({
     children,
 }) {
     return (
-        <div className="creator-layout">
+        <SettingsProvider>
+            <div className="creator-layout">
 
-            <Sidebar />
+                <Sidebar />
 
-            <main className="creator-main">
+                <main className="creator-main">
 
-                <Header />
+                    <Header />
 
-                <div className="creator-content">
-                    {children}
-                </div>
+                    <div className="creator-content">
+                        {children}
+                    </div>
 
-            </main>
+                </main>
 
-        </div>
+            </div>
+        </SettingsProvider>
     );
 }

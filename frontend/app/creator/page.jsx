@@ -22,6 +22,42 @@ export default function CreatorOverview() {
     const [contents, setContents] = useState([]);
     const [loading, setLoading] = useState(true);
     const [user, setUser] = useState(null);
+    const [currentDateTime, setCurrentDateTime] = useState({ date: "", time: "" });
+
+    useEffect(() => {
+        const getTimezoneLabel = (date) => {
+            const offset = date.getTimezoneOffset();
+            if (offset === -420) return "WIB";
+            if (offset === -480) return "WITA";
+            if (offset === -540) return "WIT";
+            return (
+                new Intl.DateTimeFormat("id-ID", { timeZoneName: "short" })
+                    .formatToParts(date)
+                    .find((part) => part.type === "timeZoneName")?.value || ""
+            );
+        };
+
+        const updateDateTime = () => {
+            const now = new Date();
+            const formattedDate = new Intl.DateTimeFormat("id-ID", {
+                weekday: "long",
+                day: "numeric",
+                month: "long",
+                year: "numeric",
+            }).format(now);
+            const hours = String(now.getHours()).padStart(2, "0");
+            const minutes = String(now.getMinutes()).padStart(2, "0");
+            const tz = getTimezoneLabel(now);
+            setCurrentDateTime({
+                date: formattedDate,
+                time: tz ? `${hours}:${minutes} ${tz}` : `${hours}:${minutes}`,
+            });
+        };
+
+        updateDateTime();
+        const timer = setInterval(updateDateTime, 1000);
+        return () => clearInterval(timer);
+    }, []);
 
     useEffect(() => {
         const storedUser = localStorage.getItem("user");
@@ -130,8 +166,8 @@ export default function CreatorOverview() {
             <div className="dashboard-datetime">
                 <Calendar size={16} strokeWidth={1.8} />
                 <div className="dashboard-datetime-col">
-                    <span>Selasa, 8 September 2025</span>
-                    <span>10:24 WITA</span>
+                    <span>{currentDateTime.date || "-"}</span>
+                    <span>{currentDateTime.time || "--:--"}</span>
                 </div>
             </div>
 

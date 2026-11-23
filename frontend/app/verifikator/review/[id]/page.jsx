@@ -1,3 +1,18 @@
+/**
+ * HALAMAN REVIEW KONTEN (/verifikator/review/[id]) - Role: VERIFIKATOR
+ * ---------------------------------------------------------------
+ * [id] = parameter dinamis di URL, yaitu ID konten yang sedang direview.
+ *
+ * Verifikator melihat setiap bagian konten (judul, deskripsi, thumbnail,
+ * gambar, video, caption, file) dan bisa memberi CATATAN REVISI per bagian.
+ * Lalu memilih keputusan akhir:
+ *   - 'approved' (Setujui) -> konten lanjut ke Publisher
+ *   - 'revision' (Revisi)  -> konten dikembalikan ke Creator beserta catatannya
+ *
+ * API yang dipakai:
+ *   GET  /api/v1/verifikator/contents/{id}         -> ambil detail konten
+ *   POST /api/v1/verifikator/contents/{id}/verify  -> kirim keputusan + catatan
+ */
 "use client";
 
 import { useState, useEffect } from "react";
@@ -7,7 +22,14 @@ import {
 } from "lucide-react";
 import { useSettings } from "@/components/SettingsContext";
 
-// Component untuk merender setiap baris (Elemen Konten + Input Note)
+// Komponen kecil yang dipakai berulang untuk setiap bagian konten.
+// Kiri: tampilan isi konten (contentView). Kanan: textarea catatan revisi.
+// Props:
+//   label        -> judul bagian (mis. "Judul Konten")
+//   fieldName    -> kunci untuk menyimpan catatan di state `notes` (mis. "title")
+//   contentView  -> elemen JSX yang menampilkan isi konten
+//   showNote     -> tampilkan kolom catatan atau tidak
+//   noteValue / onNoteChange -> nilai & handler textarea catatan
 const ReviewRow = ({ label, fieldName, contentView, showNote = true, noteValue, onNoteChange }) => (
     <div style={{ display: 'flex', gap: '32px', marginBottom: '32px', paddingBottom: '32px', borderBottom: '1px dashed var(--border)' }}>
         {/* Sisi Konten */}
@@ -39,19 +61,22 @@ const ReviewRow = ({ label, fieldName, contentView, showNote = true, noteValue, 
 );
 
 export default function DetailedReviewPage() {
-    const { id } = useParams();
+    const { id } = useParams();   // ambil ID konten dari URL
     const router = useRouter();
     const { settings } = useSettings();
     
-    const [content, setContent] = useState(null);
-    const [loading, setLoading] = useState(true);
-    const [submitting, setSubmitting] = useState(false);
+    // ===== STATE =====
+    const [content, setContent] = useState(null);       // data konten dari server
+    const [loading, setLoading] = useState(true);       // true saat data sedang dimuat
+    const [submitting, setSubmitting] = useState(false); // true saat keputusan sedang dikirim
     
-    const [verifyStatus, setVerifyStatus] = useState("");
+    const [verifyStatus, setVerifyStatus] = useState(""); // keputusan: 'approved' / 'revision'
     
-    // Notes stored dynamically for each field
+    // Catatan revisi per bagian, bentuknya objek, contoh:
+    // { title: "Judul kurang menarik", image_0: "Gambar buram", general: "..." }
     const [notes, setNotes] = useState({});
 
+    // Ambil detail konten saat halaman dibuka (atau saat id berubah)
     useEffect(() => {
         const fetchContent = async () => {
             const token = localStorage.getItem("token");
@@ -79,11 +104,17 @@ export default function DetailedReviewPage() {
         if (id) fetchContent();
     }, [id, router]);
 
+    // Update catatan untuk satu bagian tanpa menghapus catatan bagian lain
     const handleNoteChange = (field, value) => {
         setNotes(prev => ({ ...prev, [field]: value }));
     };
 
+    /**
+     * Mengirim keputusan verifikasi ke backend.
+     * Catatan yang kosong dibuang dulu agar data yang tersimpan bersih.
+     */
     const submitVerification = async () => {
+        // Wajib memilih Setujui / Revisi terlebih dahulu
         if (!verifyStatus) {
             alert("Silakan pilih tindakan verifikasi (Setujui atau Revisi).");
             return;
@@ -92,7 +123,7 @@ export default function DetailedReviewPage() {
         setSubmitting(true);
         const token = localStorage.getItem("token");
 
-        // Clean up empty notes
+        // Buang catatan yang isinya kosong / hanya spasi
         const cleanedNotes = {};
         Object.keys(notes).forEach(key => {
             if (notes[key].trim() !== "") {
@@ -109,6 +140,7 @@ export default function DetailedReviewPage() {
                 },
                 body: JSON.stringify({
                     status: verifyStatus,
+                    // Jika tidak ada catatan sama sekali, kirim null
                     revision_notes: Object.keys(cleanedNotes).length > 0 ? cleanedNotes : null
                 })
             });
@@ -128,6 +160,9 @@ export default function DetailedReviewPage() {
         }
     };
 
+    // ===== FUNGSI BANTU TAMPILAN =====
+
+    // Warna badge berdasarkan status konten
     const getStatusStyle = (status) => {
         switch (status) {
             case 'review': return { background: 'var(--warning-light)', color: 'var(--warning)' };
@@ -139,6 +174,7 @@ export default function DetailedReviewPage() {
         }
     };
 
+    // Mengubah kode status (bahasa Inggris) menjadi label bahasa Indonesia
     const getStatusLabel = (status) => {
         switch (status) {
             case 'review': return 'Ditinjau';
@@ -152,12 +188,14 @@ export default function DetailedReviewPage() {
         }
     };
 
+    // Format tanggal ke gaya Indonesia, contoh: "28 Okt 2026 11.04"
     const formatDate = (dateString) => {
         if (!dateString) return "-";
         const date = new Date(dateString);
         return date.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute:'2-digit' });
     };
 
+    // Tampilkan spinner selama data belum selesai dimuat
     if (loading) {
         return (
             <div style={{ padding: '40px', display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100vh', flexDirection: 'column', gap: '16px' }}>
@@ -249,7 +287,7 @@ export default function DetailedReviewPage() {
                     />
                 )}
 
-                {/* 5. Daftar Gambar Tambahan (Gallery) */}
+                {/* 5. Daftar Gambar Tambahan (Gallery) - tiap gambar punya kolom catatan sendiri (image_0, image_1, ...) */}
                 {content.images && Array.isArray(content.images) && content.images.length > 0 && (
                     content.images.map((img, index) => (
                         <ReviewRow 
@@ -285,7 +323,7 @@ export default function DetailedReviewPage() {
                     />
                 )}
 
-                {/* 8. Copywriting File */}
+                {/* 8. Copywriting File - PDF dipratinjau via iframe, Word hanya bisa diunduh */}
                 {content.copywriting_file && (
                     <ReviewRow 
                         label="Lampiran File Copywriting" 
@@ -331,7 +369,7 @@ export default function DetailedReviewPage() {
 
             </div>
 
-            {/* Action Bar */}
+            {/* Action Bar: pilih Revisi/Setujui, lalu klik Simpan Verifikasi */}
             <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: '16px', padding: '24px 32px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '24px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '12px', color: 'var(--text-secondary)', fontSize: '14px' }}>
                     <AlertCircle size={20} color="var(--info)" />

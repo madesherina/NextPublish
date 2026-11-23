@@ -94,6 +94,73 @@ export default function SettingsPage() {
         setCropImageSrc(null);
     };
 
+    const handleRemoveAvatar = async () => {
+        if (!avatarPreview && !avatarFile) return;
+
+        let storedUser = null;
+        try {
+            storedUser = JSON.parse(localStorage.getItem("user") || "null");
+        } catch {
+            storedUser = null;
+        }
+
+        setAvatarPreview(null);
+        setAvatarFile(null);
+        setRemoveAvatar(true);
+
+        if (!storedUser?.avatar) {
+            return;
+        }
+
+        const token = localStorage.getItem("token");
+        if (!token) return;
+
+        setProfileLoading(true);
+        setProfileMessage(null);
+
+        const formData = new FormData();
+        formData.append("name", name || storedUser.name || "");
+        formData.append("email", email || storedUser.email || "");
+        formData.append("bio", bio ?? storedUser.bio ?? "");
+        formData.append("remove_avatar", "1");
+
+        try {
+            const res = await fetch("http://127.0.0.1:8000/api/v1/auth/user/profile", {
+                method: "POST",
+                headers: {
+                    "Authorization": `Bearer ${token}`,
+                    "Accept": "application/json"
+                },
+                body: formData
+            });
+
+            const data = await res.json();
+
+            if (res.ok) {
+                const updatedUser = data.user || data.data;
+                setRemoveAvatar(false);
+                setAvatarPreview(null);
+                setProfileMessage({ type: 'success', text: 'Foto profil berhasil dihapus.' });
+                localStorage.setItem("user", JSON.stringify(updatedUser));
+                window.dispatchEvent(new Event("storage"));
+            } else {
+                if (storedUser.avatar) {
+                    setAvatarPreview(`http://127.0.0.1:8000/storage/${storedUser.avatar}`);
+                }
+                setRemoveAvatar(false);
+                setProfileMessage({ type: 'error', text: data.message || 'Gagal menghapus foto profil.' });
+            }
+        } catch {
+            if (storedUser.avatar) {
+                setAvatarPreview(`http://127.0.0.1:8000/storage/${storedUser.avatar}`);
+            }
+            setRemoveAvatar(false);
+            setProfileMessage({ type: 'error', text: 'Terjadi kesalahan jaringan.' });
+        } finally {
+            setProfileLoading(false);
+        }
+    };
+
     const handleProfileSubmit = async (e) => {
         e.preventDefault();
         setProfileLoading(true);
@@ -115,7 +182,8 @@ export default function SettingsPage() {
             const res = await fetch("http://127.0.0.1:8000/api/v1/auth/user/profile", {
                 method: "POST", // using POST because of FormData file upload
                 headers: {
-                    "Authorization": `Bearer ${token}`
+                    "Authorization": `Bearer ${token}`,
+                    "Accept": "application/json"
                 },
                 body: formData
             });
@@ -123,9 +191,17 @@ export default function SettingsPage() {
             const data = await res.json();
             
             if (res.ok) {
+                const updatedUser = data.user || data.data;
                 setProfileMessage({ type: 'success', text: 'Profil berhasil diperbarui.' });
+                setAvatarFile(null);
+                setRemoveAvatar(false);
+                if (updatedUser?.avatar) {
+                    setAvatarPreview(`http://127.0.0.1:8000/storage/${updatedUser.avatar}`);
+                } else {
+                    setAvatarPreview(null);
+                }
                 // Update local storage
-                localStorage.setItem("user", JSON.stringify(data.user));
+                localStorage.setItem("user", JSON.stringify(updatedUser));
                 // Reload window to update header avatar
                 window.dispatchEvent(new Event("storage"));
             } else {
@@ -286,7 +362,7 @@ export default function SettingsPage() {
                                                 onChange={handleFileChange}
                                             />
                                             <button type="button" onClick={() => fileInputRef.current?.click()} style={{ padding: '8px 16px', background: 'var(--primary)', color: 'white', border: 'none', borderRadius: '8px', fontSize: '13px', fontWeight: 600, cursor: 'pointer' }}>Ubah Foto</button>
-                                            <button type="button" onClick={() => {setAvatarPreview(null); setAvatarFile(null); setRemoveAvatar(true);}} style={{ padding: '8px 16px', background: 'transparent', color: 'var(--text-secondary)', border: '1px solid var(--border)', borderRadius: '8px', fontSize: '13px', fontWeight: 600, cursor: 'pointer' }}>Hapus</button>
+                                            <button type="button" onClick={handleRemoveAvatar} disabled={profileLoading || !avatarPreview} style={{ padding: '8px 16px', background: 'transparent', color: 'var(--text-secondary)', border: '1px solid var(--border)', borderRadius: '8px', fontSize: '13px', fontWeight: 600, cursor: (profileLoading || !avatarPreview) ? 'not-allowed' : 'pointer', opacity: (profileLoading || !avatarPreview) ? 0.5 : 1 }}>Hapus</button>
                                         </div>
                                         <p style={{ fontSize: '12px', color: 'var(--text-muted)', margin: '8px 0 0 0' }}>Disarankan gambar berukuran 256x256px, max 2MB.</p>
                                     </div>

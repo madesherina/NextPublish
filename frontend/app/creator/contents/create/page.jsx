@@ -1,3 +1,15 @@
+/**
+ * HALAMAN BUAT KONTEN BARU (/creator/contents/create) - Role: CREATOR
+ * ---------------------------------------------------------------
+ * Creator mengisi judul, deskripsi, jenis konten, caption, lalu
+ * mengunggah thumbnail + gambar (carousel) ATAU video.
+ *
+ * Ada 2 tombol submit:
+ *   - "Simpan sebagai Draft" -> status 'draft'  (belum dikirim ke verifikator)
+ *   - "Simpan Konten"        -> status 'review' (masuk antrean Verifikator)
+ *
+ * Data dikirim ke backend: POST /api/v1/contents (format FormData karena ada file).
+ */
 "use client";
 
 import { useState, useEffect, useRef } from "react";
@@ -8,31 +20,41 @@ import { UploadCloud, FileText, Image as ImageIcon, Video, Layers } from "lucide
 export default function CreateContentPage() {
     const router = useRouter();
 
-    const [title, setTitle] = useState("");
-    const [description, setDescription] = useState("");
-    const [contentType, setContentType] = useState("image"); // 'image', 'video'
-    const [copywriting, setCopywriting] = useState("");
+    // ===== STATE INPUT TEKS =====
+    const [title, setTitle] = useState("");               // judul konten (wajib)
+    const [description, setDescription] = useState("");   // deskripsi singkat
+    const [contentType, setContentType] = useState("image"); // jenis: 'image' atau 'video'
+    const [copywriting, setCopywriting] = useState("");   // caption / tagar
+
+    // useRef (bukan useState) karena nilainya cukup disimpan tanpa perlu render ulang.
+    // Diisi 'draft' atau 'review' tergantung tombol mana yang diklik.
     const submitStatus = useRef("review");
     
-    // Files
-    const [thumbnail, setThumbnail] = useState(null);
-    const [images, setImages] = useState([]);
-    const [video, setVideo] = useState(null);
-    const [copywritingFile, setCopywritingFile] = useState(null);
+    // ===== STATE FILE UPLOAD =====
+    const [thumbnail, setThumbnail] = useState(null);   // 1 gambar sampul
+    const [images, setImages] = useState([]);           // banyak gambar (carousel)
+    const [video, setVideo] = useState(null);           // 1 file video
+    const [copywritingFile, setCopywritingFile] = useState(null); // (cadangan, saat ini belum dipakai)
 
-    const [loading, setLoading] = useState(false);
-    const [message, setMessage] = useState("");
+    const [loading, setLoading] = useState(false);  // true saat proses upload berlangsung
+    const [message, setMessage] = useState("");     // pesan error
 
+    // Mengubah FileList dari input multiple menjadi array biasa
     const handleMultipleImagesChange = (e) => {
         if (e.target.files) {
             setImages(Array.from(e.target.files));
         }
     };
 
+    /**
+     * Dipanggil saat form di-submit (baik tombol Draft maupun Simpan).
+     * Validasi -> susun FormData -> kirim ke API -> kembali ke daftar konten.
+     */
     const handleSubmit = async (event) => {
         event.preventDefault();
-        const token = localStorage.getItem("token");
+        const token = localStorage.getItem("token"); // token login untuk otorisasi API
 
+        // Validasi sederhana di sisi frontend
         if (!token) {
             setMessage("Sesi login tidak ditemukan.");
             return;
@@ -47,6 +69,7 @@ export default function CreateContentPage() {
         setMessage("");
 
         try {
+            // FormData dipakai karena kita mengirim FILE (tidak bisa pakai JSON biasa)
             const formData = new FormData();
             formData.append("title", title);
             formData.append("content_type", contentType);
@@ -56,6 +79,7 @@ export default function CreateContentPage() {
             
             if (thumbnail) formData.append("thumbnail", thumbnail);
             
+            // Kirim file sesuai jenis konten: gambar -> images[] (array), video -> video_file
             if (contentType === 'image' && images.length > 0) {
                 images.forEach((img) => formData.append("images[]", img));
             }
@@ -64,6 +88,8 @@ export default function CreateContentPage() {
             }
 
 
+            // Catatan: Content-Type TIDAK diset manual, browser otomatis mengisi
+            // 'multipart/form-data' beserta boundary-nya.
             const response = await fetch("http://127.0.0.1:8000/api/v1/contents", {
                 method: "POST",
                 headers: {
@@ -80,6 +106,7 @@ export default function CreateContentPage() {
                 return;
             }
 
+            // Berhasil -> kembali ke halaman daftar konten
             router.push("/creator/contents");
         } catch (error) {
             console.error(error);
@@ -188,7 +215,7 @@ export default function CreateContentPage() {
                                     <span className="form-helper">Maks 5MB. Format: JPG, PNG, WEBP.</span>
                                 </div>
 
-                            {/* DYNAMIC UPLOAD FIELD BASED ON CONTENT TYPE */}
+                            {/* FIELD UPLOAD DINAMIS: yang muncul tergantung pilihan jenis konten */}
                             {contentType === 'image' && (
                                 <div className="form-group">
                                     <label><Layers size={16} style={{ display: 'inline', marginRight: '6px' }}/> Upload Gambar Konten (Bisa Lebih dari 1)</label>
@@ -204,6 +231,7 @@ export default function CreateContentPage() {
                                             : <span className="file-name" style={{ color: 'var(--text-secondary)' }}>Klik untuk memilih beberapa gambar sekaligus</span>
                                         }
                                     </div>
+                                    {/* Pratinjau gambar: URL.createObjectURL membuat link sementara dari file lokal */}
                                     {images.length > 0 && (
                                         <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '12px' }}>
                                             {images.map((img, idx) => (
@@ -247,7 +275,7 @@ export default function CreateContentPage() {
                         {/* ACTION AT THE BOTTOM */}
                         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
                             
-                            {/* DRAFT BUTTON ON LEFT */}
+                            {/* TOMBOL DRAFT: set status 'draft' dulu, lalu form ter-submit */}
                             <button 
                                 type="submit" 
                                 onClick={() => submitStatus.current = 'draft'}
@@ -270,7 +298,7 @@ export default function CreateContentPage() {
                                 Simpan sebagai Draft
                             </button>
 
-                            {/* CANCEL & SAVE BUTTONS ON RIGHT */}
+                            {/* TOMBOL BATAL & SIMPAN (status 'review' -> dikirim ke Verifikator) */}
                             <div style={{ display: "flex", gap: "12px", alignItems: 'center' }}>
                                 <Link href="/creator/contents" className="create-cancel-button" style={{ margin: 0, display: 'inline-flex', alignItems: 'center' }}>Batal</Link>
                                 <button 

@@ -24,6 +24,7 @@ export default function HistoryPage() {
     const [searchTerm, setSearchTerm] = useState("");
     const [currentPage, setCurrentPage] = useState(1);
     const [totalPages, setTotalPages] = useState(1);
+    const [perPage, setPerPage] = useState(10);
     const router = useRouter();
 
 
@@ -46,6 +47,7 @@ export default function HistoryPage() {
                 setHistory(data.data.data || []);
                 setTotalPages(data.data.last_page || 1);
                 setCurrentPage(data.data.current_page || 1);
+                setPerPage(data.data.per_page || 10);
             }
         } catch (error) {
             console.error("Failed to fetch history", error);
@@ -139,7 +141,7 @@ export default function HistoryPage() {
                     <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
                         <thead>
                             <tr style={{ borderBottom: '1px solid var(--border)' }}>
-                                <th style={{ padding: '16px 20px', fontSize: '13px', color: 'var(--text-secondary)', fontWeight: '600' }}><input type="checkbox" /></th>
+                                <th style={{ padding: '16px 20px', fontSize: '13px', color: 'var(--text-secondary)', fontWeight: '600', width: '60px' }}>No</th>
                                 <th style={{ padding: '16px 0', fontSize: '13px', color: 'var(--text-secondary)', fontWeight: '600' }}>Judul Konten</th>
                                 <th style={{ padding: '16px 0', fontSize: '13px', color: 'var(--text-secondary)', fontWeight: '600' }}>Tipe</th>
                                 <th style={{ padding: '16px 0', fontSize: '13px', color: 'var(--text-secondary)', fontWeight: '600' }}>Creator</th>
@@ -158,7 +160,7 @@ export default function HistoryPage() {
                             ) : history.length > 0 ? (
                                 history.map((item, index) => (
                                 <tr key={index} style={{ borderBottom: '1px solid var(--border)' }}>
-                                    <td style={{ padding: '16px 20px' }}><input type="checkbox" /></td>
+                                    <td style={{ padding: '16px 20px', fontSize: '13px', color: 'var(--text-secondary)', fontWeight: '500' }}>{(currentPage - 1) * perPage + index + 1}</td>
                                     <td style={{ padding: '16px 0' }}>
                                         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                                             <div style={{ width: '48px', height: '48px', borderRadius: '8px', background: 'var(--surface-soft)', overflow: 'hidden' }}>

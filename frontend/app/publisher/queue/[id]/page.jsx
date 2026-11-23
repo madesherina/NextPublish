@@ -1,3 +1,17 @@
+/**
+ * HALAMAN ATUR PUBLIKASI (/publisher/queue/[id]) - Role: PUBLISHER
+ * ---------------------------------------------------------------
+ * Konten yang sudah 'approved' oleh Verifikator masuk ke sini.
+ * Publisher meninjau aset konten, lalu menentukan:
+ *   - Platform tujuan (TikTok, Instagram, YouTube, dll.)
+ *   - Waktu publikasi:
+ *       'schedule' -> dijadwalkan pada tanggal & jam tertentu
+ *       'now'      -> langsung dipindah ke halaman "Siap Dipublikasikan"
+ *
+ * API yang dipakai:
+ *   GET  /api/v1/publisher/contents/{id}          -> ambil detail konten
+ *   POST /api/v1/publisher/contents/{id}/publish  -> simpan pengaturan publikasi
+ */
 "use client";
 
 import { useState, useEffect } from "react";
@@ -7,6 +21,7 @@ import {
 } from "lucide-react";
 import { useSettings } from "@/components/SettingsContext";
 
+// Komponen kecil untuk menampilkan satu bagian konten (versi read-only, tanpa catatan)
 const ReviewRow = ({ label, contentView }) => (
     <div style={{ display: 'flex', gap: '32px', marginBottom: '32px', paddingBottom: '32px', borderBottom: '1px dashed var(--border)' }}>
         <div style={{ flex: '1 1 100%', minWidth: 0 }}>
@@ -22,20 +37,21 @@ const ReviewRow = ({ label, contentView }) => (
 );
 
 export default function PublisherContentSetup() {
-    const { id } = useParams();
+    const { id } = useParams();   // ID konten dari URL
     const router = useRouter();
     const { settings } = useSettings();
     
-    const [content, setContent] = useState(null);
-    const [loading, setLoading] = useState(true);
-    const [submitting, setSubmitting] = useState(false);
+    const [content, setContent] = useState(null);        // data konten
+    const [loading, setLoading] = useState(true);        // status memuat data
+    const [submitting, setSubmitting] = useState(false); // status mengirim pengaturan
     
-    // Publish Settings State
-    const [platform, setPlatform] = useState("TikTok");
-    const [publishType, setPublishType] = useState("schedule");
-    const [scheduledDate, setScheduledDate] = useState("");
-    const [scheduledTime, setScheduledTime] = useState("");
+    // ===== STATE PENGATURAN PUBLIKASI =====
+    const [platform, setPlatform] = useState("TikTok");          // platform tujuan
+    const [publishType, setPublishType] = useState("schedule");  // 'schedule' atau 'now'
+    const [scheduledDate, setScheduledDate] = useState("");      // format YYYY-MM-DD
+    const [scheduledTime, setScheduledTime] = useState("");      // format HH:mm
 
+    // Ambil detail konten saat halaman dibuka
     useEffect(() => {
         const fetchContent = async () => {
             const token = localStorage.getItem("token");
@@ -47,6 +63,7 @@ export default function PublisherContentSetup() {
                 });
                 const data = await res.json();
                 
+                // Backend bisa membalas { success: true } atau { status: 'success' }
                 if (data.success || data.status === 'success') {
                     setContent(data.data);
                 } else {
@@ -63,12 +80,19 @@ export default function PublisherContentSetup() {
         if (id) fetchContent();
     }, [id, router]);
 
+    /**
+     * Validasi input lalu kirim pengaturan publikasi ke backend.
+     * Setelah berhasil:
+     *   - 'now'      -> pindah ke /publisher/ready
+     *   - 'schedule' -> kembali ke /publisher/queue
+     */
     const submitPublishSettings = async () => {
         if (!platform) {
             alert("Pilih platform tujuan publikasi.");
             return;
         }
 
+        // Jika dijadwalkan, tanggal & jam wajib diisi
         if (publishType === "schedule" && (!scheduledDate || !scheduledTime)) {
             alert("Tentukan tanggal dan waktu jadwal publish.");
             return;
@@ -107,6 +131,7 @@ export default function PublisherContentSetup() {
         }
     };
 
+    // Warna badge sesuai status konten
     const getStatusStyle = (status) => {
         switch (status) {
             case 'approved': return { background: 'var(--success-light)', color: 'var(--success)' };
@@ -116,6 +141,7 @@ export default function PublisherContentSetup() {
         }
     };
 
+    // Label status dalam bahasa Indonesia
     const getStatusLabel = (status) => {
         switch (status) {
             case 'approved': return 'Menunggu Publish';
@@ -156,6 +182,7 @@ export default function PublisherContentSetup() {
                 </div>
             </div>
 
+            {/* Layout 2 kolom: kiri = pratinjau konten (2/3), kanan = pengaturan publikasi (1/3) */}
             <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '32px' }}>
                 {/* Content Review Area */}
                 <div style={{ background: 'var(--surface)', borderRadius: '24px', border: '1px solid var(--border)', padding: '32px' }}>
@@ -233,7 +260,7 @@ export default function PublisherContentSetup() {
                     )}
                 </div>
 
-                {/* Publish Settings Sidebar */}
+                {/* Publish Settings Sidebar: platform, jenis waktu, tanggal/jam, tombol simpan */}
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
                     <div style={{ background: 'var(--surface)', borderRadius: '24px', border: '1px solid var(--border)', padding: '24px' }}>
                         <h3 style={{ fontSize: '18px', fontWeight: '700', color: 'var(--text-primary)', marginBottom: '24px', display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -294,6 +321,7 @@ export default function PublisherContentSetup() {
                             </div>
                         </div>
 
+                        {/* Input tanggal & jam hanya muncul jika memilih "Jadwalkan" */}
                         {publishType === "schedule" && (
                             <div style={{ display: 'flex', gap: '12px', marginBottom: '24px' }}>
                                 <div style={{ flex: 1 }}>
@@ -323,6 +351,7 @@ export default function PublisherContentSetup() {
                             </div>
                         )}
 
+                        {/* Tombol nonaktif jika sedang memproses, atau jadwal belum lengkap */}
                         <button 
                             onClick={submitPublishSettings} 
                             disabled={submitting || (publishType === 'schedule' && (!scheduledDate || !scheduledTime))} 

@@ -1,24 +1,45 @@
+/**
+ * HALAMAN LOGIN (/login)
+ * ---------------------------------------------------------------
+ * Halaman pertama yang dibuka user untuk masuk ke NexPublish.
+ * Alur singkat:
+ *   1. User mengisi email & kata sandi.
+ *   2. Data dikirim ke API Laravel: POST /api/v1/auth/login.
+ *   3. Jika berhasil, token (Sanctum) & data user disimpan di localStorage.
+ *   4. User diarahkan ke dashboard sesuai ROLE-nya
+ *      (Administrator / Creator / Verifikator / Publisher),
+ *      atau ke /suspended jika akunnya dinonaktifkan.
+ */
+
+// "use client" = komponen ini dijalankan di browser (bukan di server),
+// karena memakai state (useState), event klik, dan localStorage.
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
-import { Mail, Lock, ArrowRight } from "lucide-react";
+import { useRouter } from "next/navigation"; // untuk pindah halaman secara programatik
+import { Mail, Lock, ArrowRight } from "lucide-react"; // ikon
 
 export default function LoginPage() {
     const router = useRouter();
 
-    const [email, setEmail] = useState("");
-    const [password, setPassword] = useState("");
-    const [message, setMessage] = useState("");
-    const [loading, setLoading] = useState(false);
+    // ===== STATE =====
+    const [email, setEmail] = useState("");          // isi input email
+    const [password, setPassword] = useState("");    // isi input kata sandi
+    const [message, setMessage] = useState("");      // pesan sukses / error yang tampil di form
+    const [loading, setLoading] = useState(false);   // true saat menunggu respon server (tombol dinonaktifkan)
 
+    /**
+     * Dipanggil saat form login di-submit.
+     * Mengirim email & password ke backend lalu memproses hasilnya.
+     */
     const handleLogin = async (event) => {
-        event.preventDefault();
+        event.preventDefault(); // cegah reload halaman bawaan form HTML
 
         setLoading(true);
         setMessage("");
 
         try {
+            // Kirim permintaan login ke API Laravel
             const response = await fetch(
                 "http://127.0.0.1:8000/api/v1/auth/login",
                 {
@@ -36,6 +57,7 @@ export default function LoginPage() {
 
             const data = await response.json();
 
+            // Jika status HTTP bukan 2xx (misal 401 / 422) -> login gagal
             if (!response.ok) {
                 setMessage(data.message || "Login gagal. Periksa kembali email dan kata sandi Anda.");
                 setLoading(false);
@@ -67,15 +89,17 @@ export default function LoginPage() {
                     setMessage("Role user tidak dikenali.");
                     setLoading(false);
                 }
-            }, 600); // give a tiny delay to show success
+            }, 600); // jeda 0,6 detik agar pesan "berhasil" sempat terlihat
 
         } catch (error) {
+            // Masuk ke sini jika server mati / tidak bisa dihubungi
             console.error(error);
             setMessage("Tidak dapat terhubung ke server.");
             setLoading(false);
         }
     };
 
+    // ===== TAMPILAN (JSX) =====
     return (
         <main style={{ 
             minHeight: '100vh', 
@@ -126,8 +150,10 @@ export default function LoginPage() {
                     </p>
                 </div>
 
+                {/* Form login: saat tombol submit ditekan -> handleLogin() */}
                 <form onSubmit={handleLogin} style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
                     
+                    {/* Kotak pesan: hijau jika berisi kata "berhasil", merah jika error */}
                     {message && (
                         <div style={{ 
                             padding: '12px 16px', 
@@ -146,6 +172,7 @@ export default function LoginPage() {
                         </div>
                     )}
 
+                    {/* Input Email (controlled input: nilainya diambil dari state `email`) */}
                     <div className="form-group" style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                         <label style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text-primary)', marginLeft: '4px' }}>Alamat Email</label>
                         <div style={{ position: 'relative' }}>
@@ -174,6 +201,7 @@ export default function LoginPage() {
                         </div>
                     </div>
 
+                    {/* Input Kata Sandi */}
                     <div className="form-group" style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginLeft: '4px', marginRight: '4px' }}>
                             <label style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text-primary)' }}>Kata Sandi</label>
@@ -205,6 +233,7 @@ export default function LoginPage() {
                         </div>
                     </div>
 
+                    {/* Tombol Masuk: nonaktif & berubah teks saat loading */}
                     <button 
                         type="submit" 
                         disabled={loading}

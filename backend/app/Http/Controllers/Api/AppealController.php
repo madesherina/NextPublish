@@ -74,9 +74,13 @@ class AppealController extends Controller
     // Admin: Review an appeal
     public function review(Request $request, $id)
     {
+        // admin_reply wajib diisi HANYA jika pertinjauan ditolak (agar user tahu alasannya).
+        // Jika diterima, balasan boleh dikosongkan.
         $request->validate([
             'status' => 'required|in:accepted,rejected',
-            'admin_reply' => 'required|string'
+            'admin_reply' => 'required_if:status,rejected|nullable|string'
+        ], [
+            'admin_reply.required_if' => 'Alasan penolakan wajib diisi pada kolom Balasan ke Pengguna.'
         ]);
 
         $appeal = Appeal::findOrFail($id);

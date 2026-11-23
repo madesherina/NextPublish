@@ -5,6 +5,9 @@ use App\Http\Controllers\Api\ContentController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
+    // Pengaturan tampilan (publik): nama situs, warna, tema, bahasa
+    Route::get('/settings', [\App\Http\Controllers\Api\Admin\SettingController::class, 'publicSettings']);
+
     // Route Authentication
     Route::prefix('auth')->group(function () {
         // Login
@@ -106,8 +109,5 @@ Route::prefix('v1')->group(function () {
         Route::post('/contents/{id}/publish', [\App\Http\Controllers\Api\Publisher\ContentController::class, 'publish']);
         Route::get('/contents/{id}/download', [\App\Http\Controllers\Api\Publisher\ContentController::class, 'downloadZip']);
         Route::post('/contents/{id}/confirm', [\App\Http\Controllers\Api\Publisher\ContentController::class, 'confirmPublish']);
-        
-        // Publish Action
-        Route::post('/contents/{id}/publish', [\App\Http\Controllers\Api\Publisher\ContentController::class, 'publish']);
     });
 });
