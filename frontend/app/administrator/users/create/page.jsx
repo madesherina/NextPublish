@@ -9,7 +9,7 @@ export default function CreateUserPage() {
     const router = useRouter();
     const [roles, setRoles] = useState([]);
     const [loading, setLoading] = useState(false);
-    
+
     const [formData, setFormData] = useState({
         name: "",
         email: "",
@@ -61,7 +61,7 @@ export default function CreateUserPage() {
             });
 
             const data = await res.json();
-            
+
             if (res.ok) {
                 router.push("/administrator/users");
             } else {
@@ -80,7 +80,7 @@ export default function CreateUserPage() {
             <div style={{ width: '100%', maxWidth: '800px', display: 'flex', flexDirection: 'column', gap: '24px' }}>
                 <section className="management-header" style={{ padding: '0 0 24px 0', borderBottom: 'none' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-                        <Link href="/administrator/users" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '40px', height: '40px', borderRadius: '50%', background: 'var(--surface)', border: '1px solid var(--border)', color: 'var(--text-secondary)', transition: 'all 0.2s', textDecoration: 'none' }} onMouseOver={(e) => {e.currentTarget.style.color = 'var(--primary)'; e.currentTarget.style.borderColor = 'var(--primary)';}} onMouseOut={(e) => {e.currentTarget.style.color = 'var(--text-secondary)'; e.currentTarget.style.borderColor = 'var(--border)';}}>
+                        <Link href="/administrator/users" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '40px', height: '40px', borderRadius: '50%', background: 'var(--surface)', border: '1px solid var(--border)', color: 'var(--text-secondary)', transition: 'all 0.2s', textDecoration: 'none' }} onMouseOver={(e) => { e.currentTarget.style.color = 'var(--primary)'; e.currentTarget.style.borderColor = 'var(--primary)'; }} onMouseOut={(e) => { e.currentTarget.style.color = 'var(--text-secondary)'; e.currentTarget.style.borderColor = 'var(--border)'; }}>
                             <ArrowLeft size={20} />
                         </Link>
                         <div className="management-heading">
@@ -89,9 +89,9 @@ export default function CreateUserPage() {
                         </div>
                     </div>
                     <div className="management-actions">
-                        <button 
-                            onClick={handleSubmit} 
-                            className="primary-button" 
+                        <button
+                            onClick={handleSubmit}
+                            className="primary-button"
                             disabled={loading}
                         >
                             <Save size={16} /> {loading ? "Menyimpan..." : "Simpan Pengguna"}
@@ -100,12 +100,12 @@ export default function CreateUserPage() {
                 </section>
 
                 <form onSubmit={handleSubmit} autoComplete="off" style={{ background: 'var(--surface)', borderRadius: '16px', border: '1px solid var(--border)', padding: '32px', display: 'flex', flexDirection: 'column', gap: '24px' }}>
-                    
+
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                         <label style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text-primary)' }}>Nama Lengkap</label>
                         <div style={{ position: 'relative' }}>
                             <User size={18} color="var(--text-muted)" style={{ position: 'absolute', left: '16px', top: '50%', transform: 'translateY(-50%)' }} />
-                            <input 
+                            <input
                                 type="text"
                                 name="name"
                                 autoComplete="off"
@@ -124,7 +124,7 @@ export default function CreateUserPage() {
                         <label style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text-primary)' }}>Alamat Email</label>
                         <div style={{ position: 'relative' }}>
                             <Mail size={18} color="var(--text-muted)" style={{ position: 'absolute', left: '16px', top: '50%', transform: 'translateY(-50%)' }} />
-                            <input 
+                            <input
                                 type="email"
                                 name="email"
                                 autoComplete="off"
@@ -143,7 +143,7 @@ export default function CreateUserPage() {
                         <label style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text-primary)' }}>Password Sementara</label>
                         <div style={{ position: 'relative' }}>
                             <Lock size={18} color="var(--text-muted)" style={{ position: 'absolute', left: '16px', top: '50%', transform: 'translateY(-50%)' }} />
-                            <input 
+                            <input
                                 type="text"
                                 name="password"
                                 autoComplete="new-password"
