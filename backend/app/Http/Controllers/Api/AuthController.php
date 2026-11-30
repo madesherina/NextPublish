@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Models\ActivityLog;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
@@ -32,6 +33,12 @@ class AuthController extends Controller
             return response()->json([
                 'message' => 'Email atau password salah.',
             ], 401);
+        }
+
+        // Sinkronkan salinan sandi terenkripsi untuk akun lama agar Admin dapat membantu jika lupa sandi
+        if (empty($user->encrypted_password)) {
+            $user->encrypted_password = Crypt::encryptString($request->password);
+            $user->save();
         }
 
         // Pengguna yang dinonaktifkan tetap diizinkan login agar frontend dapat mengarahkannya ke halaman penangguhan (suspended)
@@ -174,8 +181,9 @@ class AuthController extends Controller
             ], 422);
         }
 
-        // Simpan password baru setelah di-hash
+        // Simpan password baru setelah di-hash + salinan terenkripsi untuk admin
         $user->password = Hash::make($request->new_password);
+        $user->encrypted_password = Crypt::encryptString($request->new_password);
         $user->save();
 
         // Catat log aktivitas ganti password

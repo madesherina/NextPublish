@@ -24,11 +24,14 @@ export default function PublisherScheduled() {
 
             try {
                 const res = await fetch("http://127.0.0.1:8000/api/v1/publisher/contents/scheduled", {
-                    headers: { "Authorization": `Bearer ${token}` }
+                    headers: {
+                        "Accept": "application/json",
+                        "Authorization": `Bearer ${token}`
+                    }
                 });
                 const data = await res.json();
                 if (data.success || data.status === 'success') {
-                    setQueue(data.data);
+                    setQueue(data.data || []);
                 }
             } catch (error) {
                 console.error("Failed to fetch queue", error);
@@ -38,6 +41,11 @@ export default function PublisherScheduled() {
         };
 
         fetchQueue();
+        const pollTimer = setInterval(fetchQueue, 30000);
+        return () => clearInterval(pollTimer);
+    }, []);
+
+    useEffect(() => {
         document.title = "Konten Terjadwal - " + (settings?.site_name || "NexPublish");
     }, [settings]);
 
@@ -143,8 +151,17 @@ export default function PublisherScheduled() {
                                         </div>
                                     </td>
                                     <td style={{ padding: '16px 20px', textAlign: 'right' }}>
-                                        <span style={{ fontSize: '12px', padding: '6px 12px', borderRadius: '20px', background: 'var(--info-light)', color: 'var(--info)', fontWeight: '600', whiteSpace: 'nowrap', display: 'inline-block' }}>
-                                            Terjadwal
+                                        <span style={{
+                                            fontSize: '12px',
+                                            padding: '6px 12px',
+                                            borderRadius: '20px',
+                                            background: item.is_today ? 'rgba(245, 158, 11, 0.14)' : 'var(--info-light)',
+                                            color: item.is_today ? '#b45309' : 'var(--info)',
+                                            fontWeight: '600',
+                                            whiteSpace: 'nowrap',
+                                            display: 'inline-block'
+                                        }}>
+                                            {item.is_today ? 'Jadwal Hari Ini' : 'Terjadwal'}
                                         </span>
                                     </td>
                                 </tr>

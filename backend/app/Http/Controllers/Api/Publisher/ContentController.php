@@ -11,6 +11,26 @@ use Illuminate\Support\Carbon;
 
 class ContentController extends Controller
 {
+    /**
+     * Sinkronisasi otomatis: pindahkan konten berstatus 'scheduled' ke 'ready'
+     * jika waktu jadwal tayangnya (scheduled_at) sudah tiba atau terlewati.
+     */
+    public static function syncDueScheduledContents(): void
+    {
+        $dueQueues = PublishQueue::where('queue_status', 'pending')
+            ->whereNotNull('scheduled_at')
+            ->where('scheduled_at', '<=', Carbon::now())
+            ->get();
+
+        foreach ($dueQueues as $queue) {
+            $content = Content::find($queue->content_id);
+            if ($content && $content->status === 'scheduled') {
+                $content->status = 'ready';
+                $content->save();
+            }
+        }
+    }
+
     // Antrian Publish (Hanya yang disetujui Verifikator)
     public function queue()
     {
@@ -28,6 +48,8 @@ class ContentController extends Controller
     // Terjadwal (Yang belum siap)
     public function scheduled()
     {
+        self::syncDueScheduledContents();
+
         $contents = Content::with(['user:id,name'])
             ->where('status', 'scheduled')
             ->orderBy('updated_at', 'desc')
@@ -38,6 +60,7 @@ class ContentController extends Controller
             if ($queue) {
                 $content->platform = $queue->platform;
                 $content->scheduled_at = $queue->scheduled_at;
+                $content->is_today = $queue->scheduled_at ? Carbon::parse($queue->scheduled_at)->isToday() : false;
             }
             return $content;
         });
@@ -51,16 +74,25 @@ class ContentController extends Controller
     // Siap Dipublikasikan (Yang sudah ready)
     public function ready()
     {
+        self::syncDueScheduledContents();
+
         $contents = Content::with(['user:id,name'])
             ->where('status', 'ready')
             ->orderBy('updated_at', 'desc')
             ->get();
 
-        $contents->map(function ($content) {
+        $now = Carbon::now();
+        $contents->map(function ($content) use ($now) {
             $queue = PublishQueue::where('content_id', $content->id)->latest()->first();
             if ($queue) {
                 $content->platform = $queue->platform;
                 $content->scheduled_at = $queue->scheduled_at;
+                $scheduledCarbon = $queue->scheduled_at ? Carbon::parse($queue->scheduled_at) : null;
+                $content->is_due = $scheduledCarbon ? $scheduledCarbon->lte($now) : true;
+                $content->is_today = $scheduledCarbon ? $scheduledCarbon->isToday() : false;
+            } else {
+                $content->is_due = true;
+                $content->is_today = false;
             }
             return $content;
         });
@@ -160,7 +192,8 @@ class ContentController extends Controller
             $scheduledAt = Carbon::parse($request->scheduled_date . ' ' . $request->scheduled_time);
             $queue->scheduled_at = $scheduledAt;
             $queue->queue_status = 'pending';
-            $content->status = 'scheduled';
+            $isDueNow = $scheduledAt->lte(Carbon::now());
+            $content->status = $isDueNow ? 'ready' : 'scheduled';
             
             ActivityLog::create([
                 'user_id' => $user->id,
@@ -221,10 +254,22 @@ class ContentController extends Controller
                 $zip->addFile(\Illuminate\Support\Facades\Storage::disk('public')->path($content->copywriting_file), 'attachment_' . basename($content->copywriting_file));
             }
             
-            // Tambahkan Text Copywriting
+            // Tambahkan Judul, Deskripsi, dan Copywriting ke dalam copywriting.txt
+            $copywritingLines = [
+                'Judul Konten:',
+                $content->title ?: '-',
+                '',
+                'Deskripsi Konten:',
+                $content->description ?: '-',
+            ];
+
             if ($content->copywriting) {
-                $zip->addFromString('copywriting.txt', $content->copywriting);
+                $copywritingLines[] = '';
+                $copywritingLines[] = 'Caption / Tagar (Copywriting):';
+                $copywritingLines[] = $content->copywriting;
             }
+
+            $zip->addFromString('copywriting.txt', implode("\r\n", $copywritingLines) . "\r\n");
             
             $zip->close();
         }

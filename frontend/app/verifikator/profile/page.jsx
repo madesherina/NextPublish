@@ -12,7 +12,6 @@ export default function VerifikatorProfilePage() {
     // Profile State
     const [name, setName] = useState("");
     const [email, setEmail] = useState("");
-    const [bio, setBio] = useState("");
     const [avatarFile, setAvatarFile] = useState(null);
     const [avatarPreview, setAvatarPreview] = useState(null);
     const [removeAvatar, setRemoveAvatar] = useState(false);
@@ -44,7 +43,6 @@ export default function VerifikatorProfilePage() {
             if (data.user) {
                 setName(data.user.name || "");
                 setEmail(data.user.email || "");
-                setBio(data.user.bio || "");
                 if (data.user.avatar) {
                     setAvatarPreview(`http://127.0.0.1:8000/storage/${data.user.avatar}`);
                 } else {
@@ -59,7 +57,6 @@ export default function VerifikatorProfilePage() {
                 // Handle alternative API response format
                 setName(data.data.name || "");
                 setEmail(data.data.email || "");
-                setBio(data.data.bio || "");
                 if (data.data.avatar) {
                     setAvatarPreview(`http://127.0.0.1:8000/storage/${data.data.avatar}`);
                 } else {
@@ -139,7 +136,6 @@ export default function VerifikatorProfilePage() {
         const formData = new FormData();
         formData.append("name", name || storedUser.name || "");
         formData.append("email", email || storedUser.email || "");
-        formData.append("bio", bio ?? storedUser.bio ?? "");
         formData.append("remove_avatar", "1");
 
         try {
@@ -189,7 +185,6 @@ export default function VerifikatorProfilePage() {
         const formData = new FormData();
         formData.append("name", name);
         formData.append("email", email);
-        formData.append("bio", bio);
         if (avatarFile) {
             formData.append("avatar", avatarFile);
         } else if (removeAvatar) {
@@ -394,17 +389,12 @@ export default function VerifikatorProfilePage() {
                                     </div>
                                 </div>
 
-                                <div className="form-group" style={{ marginBottom: '24px' }}>
+                                <div className="form-group" style={{ marginBottom: '32px' }}>
                                     <label>Alamat Email</label>
                                     <div style={{ position: 'relative' }}>
                                         <Mail size={16} color="var(--text-muted)" style={{ position: 'absolute', left: '16px', top: '50%', transform: 'translateY(-50%)' }} />
                                         <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required style={{ width: '100%', padding: '12px 16px 12px 42px', borderRadius: '10px', border: '1px solid var(--border)', background: 'var(--background)' }} />
                                     </div>
-                                </div>
-
-                                <div className="form-group" style={{ marginBottom: '32px' }}>
-                                    <label>Bio (Opsional)</label>
-                                    <textarea rows={4} value={bio} onChange={(e) => setBio(e.target.value)} placeholder="Tulis sedikit tentang diri Anda..." style={{ width: '100%', padding: '12px 16px', borderRadius: '10px', border: '1px solid var(--border)', background: 'var(--background)', resize: 'vertical' }}></textarea>
                                 </div>
 
                                 <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px' }}>

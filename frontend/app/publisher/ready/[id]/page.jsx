@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { 
-    Check, ChevronLeft, Download, Send, AlertCircle
+    Check, ChevronLeft, Download, Send, AlertCircle, FileText
 } from "lucide-react";
 import { useSettings } from "@/components/SettingsContext";
 

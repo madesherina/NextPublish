@@ -16,8 +16,8 @@ use Spatie\Permission\Traits\HasRoles;
  * Model User merepresentasikan entitas Pengguna di sistem NexPublish.
  * Sesuai dengan Class Diagram: User
  */
-#[Fillable(['name', 'email', 'password', 'avatar', 'bio', 'is_active', 'deactivation_reason'])]
-#[Hidden(['password', 'remember_token'])]
+#[Fillable(['name', 'email', 'password', 'encrypted_password', 'avatar', 'bio', 'is_active', 'deactivation_reason'])]
+#[Hidden(['password', 'encrypted_password', 'remember_token'])]
 class User extends Authenticatable
 {
     /** 

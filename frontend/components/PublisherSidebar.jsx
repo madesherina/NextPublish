@@ -18,6 +18,7 @@ import {
 export default function PublisherSidebar() {
     const pathname = usePathname();
     const [user, setUser] = useState(null);
+    const [readyCount, setReadyCount] = useState(0);
     const { settings, t } = useSettings();
 
     const loadUser = () => {
@@ -37,6 +38,31 @@ export default function PublisherSidebar() {
         window.addEventListener("storage", loadUser);
         return () => window.removeEventListener("storage", loadUser);
     }, []);
+
+    useEffect(() => {
+        const fetchReadyCount = async () => {
+            const token = localStorage.getItem("token");
+            if (!token) return;
+            try {
+                const res = await fetch("http://127.0.0.1:8000/api/v1/publisher/contents/ready", {
+                    headers: {
+                        Accept: "application/json",
+                        Authorization: `Bearer ${token}`,
+                    },
+                });
+                const data = await res.json();
+                if (res.ok && Array.isArray(data.data)) {
+                    setReadyCount(data.data.length);
+                }
+            } catch (e) {
+                console.error("Failed to fetch ready count", e);
+            }
+        };
+
+        fetchReadyCount();
+        const interval = setInterval(fetchReadyCount, 30000);
+        return () => clearInterval(interval);
+    }, [pathname]);
 
     const getInitial = (name) => {
         return name ? name.charAt(0).toUpperCase() : "U";
@@ -106,9 +132,30 @@ export default function PublisherSidebar() {
                                 <Icon size={18} strokeWidth={1.8} />
                                 <span>{t(item.name) || item.name}</span>
                             </div>
-                            {isActive && (
-                                <ChevronRight size={16} strokeWidth={1.8} />
-                            )}
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                {item.href === "/publisher/ready" && readyCount > 0 && (
+                                    <span
+                                        title={`${readyCount} konten sudah masuk waktu publish`}
+                                        style={{
+                                            background: '#ef4444',
+                                            color: '#ffffff',
+                                            fontSize: '11px',
+                                            fontWeight: 700,
+                                            padding: '2px 7px',
+                                            borderRadius: '999px',
+                                            minWidth: '20px',
+                                            textAlign: 'center',
+                                            lineHeight: '16px',
+                                            boxShadow: '0 0 0 2px rgba(239, 68, 68, 0.25)'
+                                        }}
+                                    >
+                                        {readyCount > 99 ? '99+' : readyCount}
+                                    </span>
+                                )}
+                                {isActive && (
+                                    <ChevronRight size={16} strokeWidth={1.8} />
+                                )}
+                            </div>
                         </Link>
                     );
                 })}

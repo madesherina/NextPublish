@@ -11,6 +11,9 @@ class DashboardController extends Controller
 {
     public function statistics()
     {
+        // Pastikan konten terjadwal yang waktunya sudah tiba langsung berpindah ke 'ready'
+        ContentController::syncDueScheduledContents();
+
         // Konten yang disetujui (Menunggu Publish)
         $waitingPublish = Content::where('status', 'approved')->count();
         

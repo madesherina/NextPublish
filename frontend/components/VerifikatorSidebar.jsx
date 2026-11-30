@@ -9,8 +9,6 @@ import {
     LayoutDashboard,
     ListChecks,
     History,
-    Activity,
-    Archive,
     ChevronRight,
     User as UserIcon,
 } from "lucide-react";
@@ -57,11 +55,6 @@ export default function VerifikatorSidebar() {
             name: "Riwayat Verifikasi",
             href: "/verifikator/history",
             icon: History,
-        },
-        {
-            name: "Log Aktivitas",
-            href: "/verifikator/logs",
-            icon: Activity,
         }
     ];
 

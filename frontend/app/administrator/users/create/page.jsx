@@ -99,7 +99,7 @@ export default function CreateUserPage() {
                     </div>
                 </section>
 
-                <form onSubmit={handleSubmit} style={{ background: 'var(--surface)', borderRadius: '16px', border: '1px solid var(--border)', padding: '32px', display: 'flex', flexDirection: 'column', gap: '24px' }}>
+                <form onSubmit={handleSubmit} autoComplete="off" style={{ background: 'var(--surface)', borderRadius: '16px', border: '1px solid var(--border)', padding: '32px', display: 'flex', flexDirection: 'column', gap: '24px' }}>
                     
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                         <label style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text-primary)' }}>Nama Lengkap</label>
@@ -108,6 +108,7 @@ export default function CreateUserPage() {
                             <input 
                                 type="text"
                                 name="name"
+                                autoComplete="off"
                                 value={formData.name}
                                 onChange={handleChange}
                                 placeholder="Masukkan nama lengkap"
@@ -126,6 +127,7 @@ export default function CreateUserPage() {
                             <input 
                                 type="email"
                                 name="email"
+                                autoComplete="off"
                                 value={formData.email}
                                 onChange={handleChange}
                                 placeholder="nama@email.com"
@@ -144,6 +146,7 @@ export default function CreateUserPage() {
                             <input 
                                 type="text"
                                 name="password"
+                                autoComplete="new-password"
                                 value={formData.password}
                                 onChange={handleChange}
                                 placeholder="Minimal 8 karakter"

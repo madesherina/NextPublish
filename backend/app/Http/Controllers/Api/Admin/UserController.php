@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Models\ActivityLog;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
 use Spatie\Permission\Models\Role;
@@ -15,6 +16,9 @@ class UserController extends Controller
     public function index()
     {
         $users = User::with('roles')->withCount('contents')->get();
+        $users->each(function ($user) {
+            $user->viewable_password = $this->decryptPassword($user->encrypted_password);
+        });
         return response()->json([
             'status' => 'success',
             'data' => $users
@@ -34,16 +38,20 @@ class UserController extends Controller
             'name' => $request->name,
             'email' => $request->email,
             'password' => Hash::make($request->password),
+            'encrypted_password' => Crypt::encryptString($request->password),
         ]);
 
         $user->assignRole($request->role);
 
         $this->logActivity('created_user', "Admin membuat pengguna: {$user->email}");
 
+        $user->load('roles');
+        $user->viewable_password = $request->password;
+
         return response()->json([
             'status' => 'success',
             'message' => 'Pengguna berhasil dibuat',
-            'data' => $user->load('roles')
+            'data' => $user
         ], 201);
     }
 
@@ -51,6 +59,7 @@ class UserController extends Controller
     {
         $user = User::with('roles')->findOrFail($id);
         $user->activities = ActivityLog::where('user_id', $id)->latest()->take(10)->get();
+        $user->viewable_password = $this->decryptPassword($user->encrypted_password);
         
         return response()->json([
             'status' => 'success',
@@ -73,6 +82,7 @@ class UserController extends Controller
         $user->email = $request->email;
         if ($request->filled('password')) {
             $user->password = Hash::make($request->password);
+            $user->encrypted_password = Crypt::encryptString($request->password);
         }
         $user->save();
 
@@ -80,10 +90,13 @@ class UserController extends Controller
 
         $this->logActivity('updated_user', "Admin memperbarui pengguna: {$user->email}");
 
+        $user->load('roles');
+        $user->viewable_password = $this->decryptPassword($user->encrypted_password);
+
         return response()->json([
             'status' => 'success',
             'message' => 'Pengguna berhasil diperbarui',
-            'data' => $user->load('roles')
+            'data' => $user
         ]);
     }
 
@@ -128,6 +141,18 @@ class UserController extends Controller
             'status' => 'success',
             'data' => $roles
         ]);
+    }
+
+    private function decryptPassword(?string $encrypted): ?string
+    {
+        if (!$encrypted) {
+            return null;
+        }
+        try {
+            return Crypt::decryptString($encrypted);
+        } catch (\Throwable $e) {
+            return null;
+        }
     }
 
     private function logActivity($action, $description)

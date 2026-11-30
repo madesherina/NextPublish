@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Models\User;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\Crypt;
 
 class UserSeeder extends Seeder
 {
@@ -14,6 +15,7 @@ class UserSeeder extends Seeder
             [
                 'name' => 'Administrator',
                 'password' => 'password123',
+                'encrypted_password' => Crypt::encryptString('password123'),
             ]
         );
 
@@ -24,6 +26,7 @@ class UserSeeder extends Seeder
             [
                 'name' => 'Creator',
                 'password' => 'password123',
+                'encrypted_password' => Crypt::encryptString('password123'),
             ]
         );
 
@@ -34,6 +37,7 @@ class UserSeeder extends Seeder
             [
                 'name' => 'Verifikator',
                 'password' => 'password123',
+                'encrypted_password' => Crypt::encryptString('password123'),
             ]
         );
 
@@ -44,6 +48,7 @@ class UserSeeder extends Seeder
             [
                 'name' => 'Publisher',
                 'password' => 'password123',
+                'encrypted_password' => Crypt::encryptString('password123'),
             ]
         );
 

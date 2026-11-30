@@ -4,12 +4,15 @@ import { useEffect, useState, useRef } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import {
     Bell,
+    BellRing,
     ChevronDown,
     LogOut,
     Search,
     User,
     Settings,
-    CheckCircle
+    CheckCircle,
+    Clock,
+    X
 } from "lucide-react";
 import Link from "next/link";
 
@@ -24,6 +27,8 @@ export default function Header() {
     
     // Notifications
     const [notifications, setNotifications] = useState([]);
+    const [readyReminders, setReadyReminders] = useState([]);
+    const snoozedReadyRef = useRef({});
     
     const headerRef = useRef(null);
     const pathname = usePathname();
@@ -125,27 +130,77 @@ export default function Header() {
                 }
             } else if (role === 'Publisher') {
                 try {
-                    const res = await fetch('http://127.0.0.1:8000/api/v1/publisher/contents/queue', {
-                        headers: {
-                            Accept: 'application/json',
-                            Authorization: `Bearer ${token}`
-                        }
-                    });
-                    const data = await res.json();
-                    if (res.ok && data.data) {
-                        const readQueueStr = localStorage.getItem('read_publisher_queue') || '[]';
-                        let readQueueIds = [];
-                        try { readQueueIds = JSON.parse(readQueueStr); } catch(e){}
+                    const [readyRes, queueRes] = await Promise.all([
+                        fetch('http://127.0.0.1:8000/api/v1/publisher/contents/ready', {
+                            headers: {
+                                Accept: 'application/json',
+                                Authorization: `Bearer ${token}`
+                            }
+                        }),
+                        fetch('http://127.0.0.1:8000/api/v1/publisher/contents/queue', {
+                            headers: {
+                                Accept: 'application/json',
+                                Authorization: `Bearer ${token}`
+                            }
+                        })
+                    ]);
 
-                        const notifs = data.data.filter(c => !readQueueIds.includes(c.id)).map(c => ({
-                            id: c.id,
+                    const [readyData, queueData] = await Promise.all([readyRes.json(), queueRes.json()]);
+
+                    // Bersihkan key lama di sessionStorage agar popup bisa muncul kembali
+                    sessionStorage.removeItem('dismissed_publisher_ready_toasts');
+
+                    const readQueueStr = localStorage.getItem('read_publisher_queue') || '[]';
+                    let readQueueIds = [];
+                    try { readQueueIds = JSON.parse(readQueueStr); } catch(e){}
+
+                    const formatScheduleTime = (dateStr) => {
+                        if (!dateStr) return 'sekarang';
+                        const d = new Date(dateStr);
+                        return d.toLocaleDateString('id-ID', {
+                            day: '2-digit',
+                            month: 'short',
+                            hour: '2-digit',
+                            minute: '2-digit'
+                        });
+                    };
+
+                    const readyList = (readyRes.ok && Array.isArray(readyData.data)) ? readyData.data : [];
+                    // Notifikasi lonceng untuk jadwal publish selalu tampil selama konten belum dipublikasikan
+                    const readyNotifs = readyList.map(c => ({
+                        id: `ready-${c.id}`,
+                        contentId: c.id,
+                        href: `/publisher/ready/${c.id}`,
+                        title: `Jadwal Publish Tiba: "${c.title}"`,
+                        message: `Hari ini jadwal tayang di ${c.platform || 'platform tujuan'} (${formatScheduleTime(c.scheduled_at)}). Segera publikasikan!`,
+                        status: 'ready',
+                        date: c.scheduled_at || c.updated_at || c.created_at
+                    }));
+
+                    // Floating reminder toast: hanya disembunyikan sementara (snooze 5 menit di memori)
+                    // Jika halaman dibuka ulang / refresh / lewat 5 menit, popup akan muncul kembali selama belum dipublikasikan
+                    const nowMs = Date.now();
+                    setReadyReminders(
+                        readyList.filter(c => {
+                            const snoozeUntil = snoozedReadyRef.current[c.id];
+                            return !snoozeUntil || nowMs >= snoozeUntil;
+                        })
+                    );
+
+                    const queueList = (queueRes.ok && Array.isArray(queueData.data)) ? queueData.data : [];
+                    const queueNotifs = queueList
+                        .filter(c => !readQueueIds.includes(c.id))
+                        .map(c => ({
+                            id: `queue-${c.id}`,
+                            contentId: c.id,
+                            href: `/publisher/queue/${c.id}`,
                             title: `Konten Disetujui: "${c.title}"`,
                             message: 'Menunggu untuk dipublikasikan atau dijadwalkan.',
                             status: 'approved',
                             date: c.updated_at || c.created_at
                         }));
-                        setNotifications(notifs);
-                    }
+
+                    setNotifications([...readyNotifs, ...queueNotifs]);
                 } catch (e) {
                     console.error('Failed to fetch notifications', e);
                 }
@@ -154,8 +209,21 @@ export default function Header() {
 
         if (user) {
             fetchNotifications();
+            if (user.roles?.[0] === 'Publisher') {
+                const interval = setInterval(fetchNotifications, 30000);
+                return () => clearInterval(interval);
+            }
         }
     }, [user, pathname]);
+
+    const handleDismissReadyToast = () => {
+        // Snooze pengingat selama 5 menit (hanya di memori tab saat ini; muncul lagi saat halaman dibuka ulang / refresh / setelah 5 menit)
+        const snoozeUntil = Date.now() + 5 * 60 * 1000;
+        readyReminders.forEach(r => {
+            snoozedReadyRef.current[r.id] = snoozeUntil;
+        });
+        setReadyReminders([]);
+    };
 
     const handleMarkAsRead = () => {
         const role = user?.roles?.[0];
@@ -184,17 +252,17 @@ export default function Header() {
                 setNotifications([]);
             }
         } else if (role === 'Publisher') {
-            const queueIds = notifications.map(n => n.id);
+            const queueIds = notifications.filter(n => n.status !== 'ready').map(n => n.contentId ?? n.id);
+
             if (queueIds.length > 0) {
                 const readQueueStr = localStorage.getItem('read_publisher_queue') || '[]';
                 let readQueueIds = [];
                 try { readQueueIds = JSON.parse(readQueueStr); } catch(e){}
-                
-                const newReadIds = [...new Set([...readQueueIds, ...queueIds])];
-                localStorage.setItem('read_publisher_queue', JSON.stringify(newReadIds));
-                
-                setNotifications([]);
+                localStorage.setItem('read_publisher_queue', JSON.stringify([...new Set([...readQueueIds, ...queueIds])]));
             }
+
+            // Pertahankan pengingat jadwal publish ('ready') sampai konten benar-benar dipublikasikan
+            setNotifications(notifications.filter(n => n.status === 'ready'));
         }
     };
 
@@ -277,23 +345,35 @@ export default function Header() {
                                 {notifications.length > 0 ? (
                                     <div style={{ display: 'flex', flexDirection: 'column' }}>
                                         {notifications.map(notif => {
-                                            const notifPath = user?.roles?.[0] === 'Verifikator' ? `${basePath}/review/${notif.id}` : (user?.roles?.[0] === 'Publisher' ? `${basePath}/queue/${notif.id}` : `${basePath}/contents/${notif.id}`);
+                                            const notifPath = notif.href || (user?.roles?.[0] === 'Verifikator' ? `${basePath}/review/${notif.id}` : (user?.roles?.[0] === 'Publisher' ? `${basePath}/queue/${notif.id}` : `${basePath}/contents/${notif.id}`));
+                                            const isScheduleDue = notif.status === 'ready';
                                             return (
                                                 <Link 
                                                     key={notif.id} 
                                                     href={notifPath} 
                                                     onClick={() => setIsNotifOpen(false)}
-                                                    style={{ padding: '16px', borderBottom: '1px solid var(--border)', textDecoration: 'none', display: 'flex', gap: '12px', alignItems: 'flex-start' }}
+                                                    style={{ padding: '16px', borderBottom: '1px solid var(--border)', textDecoration: 'none', display: 'flex', gap: '12px', alignItems: 'flex-start', background: isScheduleDue ? 'rgba(245, 158, 11, 0.06)' : 'transparent' }}
                                                     onMouseOver={(e) => e.currentTarget.style.background = 'var(--surface-hover)'}
-                                                    onMouseOut={(e) => e.currentTarget.style.background = 'transparent'}
+                                                    onMouseOut={(e) => e.currentTarget.style.background = isScheduleDue ? 'rgba(245, 158, 11, 0.06)' : 'transparent'}
                                                 >
-                                                    <div style={{ padding: '8px', borderRadius: '50%', background: notif.status === 'approved' ? 'rgba(16, 185, 129, 0.1)' : notif.status === 'rejected' ? 'rgba(239, 68, 68, 0.1)' : notif.status === 'revision' ? 'rgba(245, 158, 11, 0.1)' : 'rgba(59, 130, 246, 0.1)' }}>
-                                                        <Bell size={16} color={notif.status === 'approved' ? '#10b981' : notif.status === 'rejected' ? '#ef4444' : notif.status === 'revision' ? '#f59e0b' : '#3b82f6'} />
+                                                    <div style={{ padding: '8px', borderRadius: '50%', background: isScheduleDue ? 'rgba(245, 158, 11, 0.16)' : notif.status === 'approved' ? 'rgba(16, 185, 129, 0.1)' : notif.status === 'rejected' ? 'rgba(239, 68, 68, 0.1)' : notif.status === 'revision' ? 'rgba(245, 158, 11, 0.1)' : 'rgba(59, 130, 246, 0.1)' }}>
+                                                        {isScheduleDue ? (
+                                                            <BellRing size={16} color="#d97706" />
+                                                        ) : (
+                                                            <Bell size={16} color={notif.status === 'approved' ? '#10b981' : notif.status === 'rejected' ? '#ef4444' : notif.status === 'revision' ? '#f59e0b' : '#3b82f6'} />
+                                                        )}
                                                     </div>
                                                     <div>
+                                                        {isScheduleDue && (
+                                                            <span style={{ display: 'inline-block', fontSize: '10px', fontWeight: 700, color: '#b45309', background: 'rgba(245, 158, 11, 0.2)', padding: '2px 7px', borderRadius: '10px', marginBottom: '4px' }}>
+                                                                PENGINGAT JADWAL
+                                                            </span>
+                                                        )}
                                                         <p style={{ margin: '0 0 4px 0', fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)' }}>{notif.title}</p>
                                                         <p style={{ margin: '0 0 4px 0', fontSize: '12px', color: 'var(--text-secondary)' }}>{notif.message}</p>
-                                                        <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{new Date(notif.date).toLocaleDateString()}</span>
+                                                        <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+                                                            {new Date(notif.date).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                                                        </span>
                                                     </div>
                                                 </Link>
                                             );
@@ -361,6 +441,86 @@ export default function Header() {
                 </div>
 
             </div>
+
+            {/* FLOATING SCHEDULE REMINDER TOAST FOR PUBLISHER */}
+            {user?.roles?.[0] === 'Publisher' && readyReminders.length > 0 && (
+                <div style={{
+                    position: 'fixed',
+                    bottom: '24px',
+                    right: '24px',
+                    width: '360px',
+                    maxWidth: 'calc(100vw - 32px)',
+                    background: 'var(--surface, #ffffff)',
+                    border: '1px solid rgba(245, 158, 11, 0.45)',
+                    borderLeft: '4px solid #f59e0b',
+                    borderRadius: '14px',
+                    boxShadow: '0 14px 34px rgba(0, 0, 0, 0.14)',
+                    padding: '16px',
+                    zIndex: 999
+                }}>
+                    <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '10px', marginBottom: '10px' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                            <div style={{ width: '34px', height: '34px', borderRadius: '10px', background: 'rgba(245, 158, 11, 0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                                <BellRing size={18} color="#d97706" />
+                            </div>
+                            <div>
+                                <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-primary)' }}>
+                                    Pengingat Jadwal Publish!
+                                </div>
+                                <div style={{ fontSize: '11px', color: '#b45309', fontWeight: 600 }}>
+                                    {readyReminders.length} konten sudah waktunya dipublikasikan
+                                </div>
+                            </div>
+                        </div>
+                        <button
+                            type="button"
+                            onClick={handleDismissReadyToast}
+                            title="Tutup pengingat"
+                            style={{ background: 'transparent', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', padding: '4px', borderRadius: '6px' }}
+                        >
+                            <X size={16} />
+                        </button>
+                    </div>
+
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '12px' }}>
+                        {readyReminders.slice(0, 2).map(item => (
+                            <div key={item.id} style={{ padding: '8px 10px', borderRadius: '8px', background: 'var(--surface-soft, rgba(0,0,0,0.03))', fontSize: '12px' }}>
+                                <div style={{ fontWeight: 600, color: 'var(--text-primary)', marginBottom: '2px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                    {item.title}
+                                </div>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--text-secondary)', fontSize: '11px' }}>
+                                    <Clock size={12} color="#d97706" />
+                                    <span>
+                                        {item.platform || 'Platform'} • {item.scheduled_at ? new Date(item.scheduled_at).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'Siap sekarang'}
+                                    </span>
+                                </div>
+                            </div>
+                        ))}
+                        {readyReminders.length > 2 && (
+                            <div style={{ fontSize: '11px', color: 'var(--text-muted)', paddingLeft: '4px' }}>
+                                +{readyReminders.length - 2} konten lainnya menunggu dipublikasikan
+                            </div>
+                        )}
+                    </div>
+
+                    <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+                        <button
+                            type="button"
+                            onClick={handleDismissReadyToast}
+                            style={{ padding: '7px 12px', borderRadius: '8px', border: '1px solid var(--border)', background: 'transparent', color: 'var(--text-secondary)', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}
+                        >
+                            Ingatkan Nanti
+                        </button>
+                        <Link
+                            href={readyReminders.length === 1 ? `/publisher/ready/${readyReminders[0].id}` : '/publisher/ready'}
+                            onClick={handleDismissReadyToast}
+                            style={{ padding: '7px 14px', borderRadius: '8px', background: '#f59e0b', color: '#ffffff', fontSize: '12px', fontWeight: 700, textDecoration: 'none' }}
+                        >
+                            Lihat &amp; Eksekusi
+                        </Link>
+                    </div>
+                </div>
+            )}
         </header>
     );
 }

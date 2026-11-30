@@ -88,9 +88,6 @@ Route::prefix('v1')->group(function () {
         
         // Review Process
         Route::post('/contents/{id}/verify', [\App\Http\Controllers\Api\Verifikator\ReviewController::class, 'verify']);
-
-        // Activity Logs
-        Route::get('/logs', [\App\Http\Controllers\Api\Verifikator\LogController::class, 'index']);
     });
 
     // Route Publisher

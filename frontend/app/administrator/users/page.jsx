@@ -1,15 +1,30 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Plus, Edit, Trash2, Search, User, Shield, AlertCircle, Eye, Power } from "lucide-react";
+import { Plus, Edit, Search, Shield, AlertCircle, Eye, EyeOff, Power, Lock, Copy, Check } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 
 export default function UsersManagementPage() {
     const [users, setUsers] = useState([]);
     const [loading, setLoading] = useState(true);
     const [searchQuery, setSearchQuery] = useState("");
-    const router = useRouter();
+    const [visiblePasswords, setVisiblePasswords] = useState({});
+    const [copiedUserId, setCopiedUserId] = useState(null);
+
+    const togglePasswordVisibility = (id) => {
+        setVisiblePasswords((prev) => ({ ...prev, [id]: !prev[id] }));
+    };
+
+    const handleCopyPassword = async (id, password) => {
+        if (!password) return;
+        try {
+            await navigator.clipboard.writeText(password);
+            setCopiedUserId(id);
+            setTimeout(() => setCopiedUserId(null), 2000);
+        } catch {
+            alert("Gagal menyalin sandi.");
+        }
+    };
 
     useEffect(() => {
         fetchUsers();
@@ -179,6 +194,46 @@ export default function UsersManagementPage() {
                                         <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
                                             Join: {new Date(user.created_at).toLocaleDateString('id-ID', { year: 'numeric', month: 'short', day: 'numeric' })}
                                         </div>
+                                    </div>
+
+                                    {/* PASSWORD INFO (KHUSUS ADMIN) */}
+                                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', padding: '8px 12px', borderRadius: '10px', background: 'var(--surface)', border: '1px solid var(--border)', fontSize: '12px' }}>
+                                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', minWidth: 0, flex: 1 }}>
+                                            <Lock size={13} color="var(--text-muted)" style={{ flexShrink: 0 }} />
+                                            <span style={{ color: 'var(--text-muted)', flexShrink: 0 }}>Sandi:</span>
+                                            <span style={{
+                                                color: user.viewable_password ? 'var(--text-primary)' : 'var(--text-muted)',
+                                                fontWeight: 600,
+                                                fontFamily: user.viewable_password && visiblePasswords[user.id] ? 'monospace' : 'inherit',
+                                                overflow: 'hidden',
+                                                textOverflow: 'ellipsis',
+                                                whiteSpace: 'nowrap'
+                                            }}>
+                                                {user.viewable_password
+                                                    ? (visiblePasswords[user.id] ? user.viewable_password : '••••••••')
+                                                    : 'Belum tercatat'}
+                                            </span>
+                                        </div>
+                                        {user.viewable_password && (
+                                            <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flexShrink: 0 }}>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => togglePasswordVisibility(user.id)}
+                                                    title={visiblePasswords[user.id] ? "Sembunyikan sandi" : "Lihat sandi"}
+                                                    style={{ background: 'transparent', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer', padding: '4px', display: 'flex', alignItems: 'center' }}
+                                                >
+                                                    {visiblePasswords[user.id] ? <EyeOff size={14} /> : <Eye size={14} />}
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleCopyPassword(user.id, user.viewable_password)}
+                                                    title="Salin sandi"
+                                                    style={{ background: 'transparent', border: 'none', color: copiedUserId === user.id ? 'var(--primary)' : 'var(--text-secondary)', cursor: 'pointer', padding: '4px', display: 'flex', alignItems: 'center' }}
+                                                >
+                                                    {copiedUserId === user.id ? <Check size={14} /> : <Copy size={14} />}
+                                                </button>
+                                            </div>
+                                        )}
                                     </div>
 
                                     <div style={{ display: 'flex', gap: '8px' }}>
